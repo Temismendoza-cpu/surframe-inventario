@@ -192,7 +192,7 @@ td input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;
         <span>Solutions for the food industry</span>
       </div>
     </div>
-    <h2>Solicitud de insumos</h2>
+    <h2 id="t-login">Solicitud de insumos</h2>
     <p>Ingresa con tu usuario del inventario</p>
     <div class="field"><label>Usuario</label><input type="text" id="l-user" placeholder="usuario" autocapitalize="none" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div class="field"><label>Contraseña</label><input type="password" id="l-pwd" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
@@ -235,11 +235,11 @@ td input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;
       <div class="hoja">
         <div class="hoja-top">
           <div>
-            <h1>Solicitud de insumos</h1>
-            <p>Pide guantes, caretas y todo lo que necesites para trabajar. Bodega recibe la solicitud y la entrega con este mismo documento.</p>
+            <h1 id="t-h1">Solicitud de insumos</h1>
+            <p id="t-intro">Pide guantes, caretas y todo lo que necesites para trabajar. Bodega recibe la solicitud y la entrega con este mismo documento.</p>
           </div>
           <div class="folio">
-            <div class="f1">SOLICITUD DE INSUMOS</div>
+            <div class="f1" id="t-folio">SOLICITUD DE INSUMOS</div>
             <div class="f2" id="s-num">N° —</div>
             <div class="f3">ORIGINAL · BODEGA</div>
           </div>
@@ -295,14 +295,14 @@ td input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;
 
         <!-- Catálogo -->
         <div class="bloque">
-          <span class="sec-lbl">Buscar en el catálogo de insumos</span>
+          <span class="sec-lbl" id="t-cat">Buscar en el catálogo de insumos</span>
           <input class="buscar" id="s-buscar" placeholder="🔍 Buscar por nombre, código, marca o categoría…" oninput="buscarCat()">
           <div class="res" id="s-res"></div>
         </div>
 
         <!-- Producto fuera de catálogo -->
         <div class="bloque">
-          <span class="sec-lbl">¿No está en insumos? Agrega otro producto</span>
+          <span class="sec-lbl" id="t-otro">¿No está en insumos? Agrega otro producto</span>
           <div class="libre con-unidad" style="margin-top:0">
             <input id="ot-nom" placeholder="Descripción (ej: Perfil 40x40)" onkeydown="if(event.key==='Enter')addLibre('ot')">
             <input id="ot-det" placeholder="Medida / detalle (ej: 2 mm, inox 304)" onkeydown="if(event.key==='Enter')addLibre('ot')">
@@ -320,7 +320,7 @@ td input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;
           <span class="sec-lbl">Detalle de lo solicitado</span>
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Cód.</th><th>Descripción</th><th>Talla / detalle</th><th style="text-align:center">Cant.</th><th></th></tr></thead>
+              <thead><tr><th>Cód.</th><th>Descripción</th><th id="t-th-det">Talla / detalle</th><th style="text-align:center">Cant.</th><th></th></tr></thead>
               <tbody id="s-items"></tbody>
             </table>
             <div class="empty" id="s-items-empty">Aún no agregas insumos. Usa el pedido rápido, el buscador o agrega otro producto.</div>
@@ -388,11 +388,43 @@ td input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
-   PORTAL DE SOLICITUD DE INSUMOS — usa la misma base Firebase que el
+   PORTAL DE SOLICITUD DE INSUMOS / INVENTARIO — usa la misma base Firebase que el
    inventario (index.html). Nodos: users, insumos, config, solicitudes.
    Correlativo en config/nextSolicitud  →  SI-00001, SI-00002…
    ═══════════════════════════════════════════════════════════════════ */
 const FB_URL   = 'https://surframe-b6f8e-default-rtdb.firebaseio.com';
+
+/* Modo: ?tipo=inv → solicitud de inventario (piezas/repuestos, nodo inventory,
+   solicitudes en solicitudesInv, correlativo config/nextSolicitudInv → SP-00001).
+   Sin parámetro → solicitud de insumos, como siempre. */
+const MODO     = /[?&]tipo=inv\b/.test(location.search) ? 'inv' : 'ins';
+const CAT_PATH = MODO==='inv' ? 'inventory'       : 'insumos';
+const SOL_PATH = MODO==='inv' ? 'solicitudesInv'  : 'solicitudes';
+const NEXT_KEY = MODO==='inv' ? 'nextSolicitudInv': 'nextSolicitud';
+const PREFIJO  = MODO==='inv' ? 'SP-' : 'SI-';
+const T = MODO==='inv' ? {
+  titulo:'Solicitud de inventario', folio:'SOLICITUD DE INVENTARIO',
+  intro:'Pide repuestos, piezas y componentes del inventario. Bodega recibe la solicitud y la entrega con este mismo documento.',
+  cat:'Buscar en el catálogo de inventario', otro:'¿No está en el inventario? Agrega otro producto',
+  vacio:'Aún no agregas piezas. Usa el pedido rápido, el buscador o agrega otro producto.',
+  buscarHist:'Buscar por N°, solicitante o pieza…', histAdmin:'Solicitudes de inventario',
+  det:'Medida / detalle', detPh:'Medida, detalle…', faltaItem:'Agrega al menos una pieza.',
+  nombreCat:'el inventario', pie:'Documento interno de solicitud y entrega de inventario.', entidad:'piece'
+} : {
+  titulo:'Solicitud de insumos', folio:'SOLICITUD DE INSUMOS',
+  intro:'Pide guantes, caretas y todo lo que necesites para trabajar. Bodega recibe la solicitud y la entrega con este mismo documento.',
+  cat:'Buscar en el catálogo de insumos', otro:'¿No está en insumos? Agrega otro producto',
+  vacio:'Aún no agregas insumos. Usa el pedido rápido, el buscador o agrega otro producto.',
+  buscarHist:'Buscar por N°, solicitante o insumo…', histAdmin:'Solicitudes de insumos',
+  det:'Talla / detalle', detPh:'Talla, color…', faltaItem:'Agrega al menos un insumo.',
+  nombreCat:'insumos', pie:'Documento interno de solicitud y entrega de insumos.', entidad:'insumo'
+};
+document.title='Surframe – '+T.titulo;
+[['t-login',T.titulo],['t-h1',T.titulo],['t-intro',T.intro],['t-folio',T.folio],['t-cat',T.cat],
+ ['t-otro',T.otro],['t-th-det',T.det],['s-items-empty',T.vacio]].forEach(([id,t])=>{
+  const el=document.getElementById(id); if(el) el.textContent=t;
+});
+document.getElementById('h-buscar').placeholder=T.buscarHist;
 const SESS_KEY = 'sf_session';          // la misma sesión del inventario
 
 let USERS=[], INS=[], CONFIG={}, SOLS=[], solsCargadas=false;
@@ -400,7 +432,7 @@ let currentUser=null, items=[], ultima=null, eppActual=null;
 
 /* Botones de pedido rápido. `cats` son las categorías del modal de insumos
    del inventario, así cada botón muestra lo que hay en bodega. */
-const EPP = [
+const EPP_INS = [
   {ico:'guantes', nom:'Guantes',              cats:['Guantes']},
   {ico:'careta', nom:'Careta facial',        cats:['Careta facial']},
   {ico:'lentes', nom:'Lentes de seguridad',  cats:['Lentes de seguridad']},
@@ -415,6 +447,14 @@ const EPP = [
   {ico:'soldadura', nom:'Soldadura',            cats:['Electrodo','Alambre MIG','Gas / Tungsteno']},
   {ico:'otros', nom:'Otros',                cats:[], libre:true}   // producto que no está en bodega ni en el sistema
 ];
+let EPP = EPP_INS;
+/* Inventario: un botón por cada categoría con piezas (las más numerosas primero) */
+function eppInventario(){
+  const cuenta={};
+  INS.forEach(x=>{ const c=String(x.categoria||'').trim(); if(c && !/^(otro|otros|servicio)$/i.test(c)) cuenta[c]=(cuenta[c]||0)+1; });
+  const cats=Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a] || a.localeCompare(b,'es')).slice(0,12);
+  return [...cats.map(c=>({ico:'pieza', nom:c, cats:[c]})), {ico:'otros', nom:'Otros', cats:[], libre:true}];
+}
 
 const ICONOS={
   guantes:'<path d="M7 21v-5l-2.6-3.1a1.4 1.4 0 0 1 2.1-1.8L8 12.5V5a1.5 1.5 0 0 1 3 0v6"/><path d="M11 4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M17 8a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-3 5.2V21"/><path d="M7 21h10"/>',
@@ -428,6 +468,7 @@ const ICONOS={
   chaleco:'<path d="M8 3l4 4 4-4 3 2v15h-5v-6h-4v6H5V5z"/><path d="M5 11h4.5"/><path d="M14.5 11H19"/><path d="M5 15h5"/><path d="M14 15h5"/>',
   arnes:'<path d="M8 3v6l4 3 4-3V3"/><circle cx="12" cy="13.5" r="1.5"/><path d="M12 15v1.5"/><path d="M6 21l6-4.5 6 4.5"/><path d="M8 9h8"/>',
   discos:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M16.5 5.5l-2 3"/><path d="M19 9.5l-3 1"/>',
+  pieza:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>',
   otros:'<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8"/><path d="M8 12h8"/>',
   soldadura:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.5 1 2.5 2 3 0-3 .5-5.5.5-8z"/>'
 };
@@ -457,7 +498,7 @@ async function fbGet(p){ const r=await fetch(`${FB_URL}/${p}.json`); if(!r.ok) t
 async function fbPut(p,v){ const r=await fetch(`${FB_URL}/${p}.json`,{method:'PUT',body:JSON.stringify(v)}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
 async function fbPatch(p,v){ const r=await fetch(`${FB_URL}/${p}.json`,{method:'PATCH',body:JSON.stringify(v)}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
 
-function numSolicitud(n){ return 'SI-'+String(Number(n)||1).padStart(5,'0'); }
+function numSolicitud(n){ return PREFIJO+String(Number(n)||1).padStart(5,'0'); }
 
 /* Si el portal está abierto como widget dentro del inventario, le avisa cambios */
 const EMBED=document.documentElement.classList.contains('embed');
@@ -470,19 +511,20 @@ async function init(){
     let ctx=null;
     try{ ctx=window.parent.sfContexto && window.parent.sfContexto(); }catch(e){}
     if(ctx && ctx.user){
-      USERS=toArr(ctx.users); INS=toArr(ctx.ins); CONFIG=ctx.config||{}; currentUser=ctx.user;
+      USERS=toArr(ctx.users); INS=toArr(MODO==='inv'?ctx.inv:ctx.ins); CONFIG=ctx.config||{}; currentUser=ctx.user;
       startApp();
       // Refresca stock y correlativo en segundo plano sin borrar lo que se está llenando
-      Promise.all([fbGet('insumos'),fbGet('config')]).then(([i,c])=>{
+      Promise.all([fbGet(CAT_PATH),fbGet('config')]).then(([i,c])=>{
         INS=toArr(i); if(c) CONFIG=c;
-        document.getElementById('s-num').textContent='N° '+numSolicitud(CONFIG.nextSolicitud);
+        if(MODO==='inv' && eppActual==null) renderEpp();   // botones con las categorías al día
+        document.getElementById('s-num').textContent='N° '+numSolicitud(CONFIG[NEXT_KEY]);
       }).catch(()=>{});
       return;
     }
     document.getElementById('screen-login').style.display='flex';
   }
   try{
-    const [u,i,c]=await Promise.all([fbGet('users'),fbGet('insumos'),fbGet('config')]);
+    const [u,i,c]=await Promise.all([fbGet('users'),fbGet(CAT_PATH),fbGet('config')]);
     USERS=toArr(u); INS=toArr(i); CONFIG=c||{};
   }catch(e){
     document.getElementById('l-info').textContent='No se pudo conectar: '+e.message;
@@ -520,7 +562,7 @@ function startApp(){
   const rb=document.getElementById('h-role-badge');
   rb.textContent=esAdmin()?'Admin':'Usuario';
   rb.className='badge-role '+(esAdmin()?'badge-admin':'badge-user');
-  document.getElementById('hist-tit').textContent=esAdmin()?'Solicitudes de insumos':'Mis solicitudes';
+  document.getElementById('hist-tit').textContent=esAdmin()?T.histAdmin:'Mis solicitudes';
   renderEpp();
   limpiarForm();
   document.getElementById('ok-box').classList.remove('open');
@@ -536,7 +578,7 @@ function showPage(p){
 /* ═══════════════ FORMULARIO ═══════════════ */
 function limpiarForm(){
   items=[];
-  document.getElementById('s-num').textContent='N° '+numSolicitud(CONFIG.nextSolicitud);
+  document.getElementById('s-num').textContent='N° '+numSolicitud(CONFIG[NEXT_KEY]);
   document.getElementById('s-solicitante').value=currentUser?currentUser.name:'';
   document.getElementById('s-fecha').value=hoy();
   document.getElementById('s-req').value='';
@@ -553,6 +595,7 @@ function prio(){ return document.querySelector('#s-prio button.on').dataset.v; }
 
 /* ── Pedido rápido ── */
 function renderEpp(){
+  EPP = MODO==='inv' ? eppInventario() : EPP_INS;
   document.getElementById('epp').innerHTML=EPP.map((e,i)=>
     `<button type="button" id="epp-${i}" onclick="abrirEpp(${i})"><span>${icono(e.ico,26)}</span>${esc(e.nom)}</button>`).join('');
 }
@@ -574,7 +617,7 @@ function abrirEpp(i){
   document.getElementById('lb-unit').style.display = e.libre ? '' : 'none';
   document.getElementById('lb-unit').selectedIndex = 0;
   document.getElementById('lb-nom').placeholder = e.libre ? 'Descripción (ej: Perfil 40x40)' : 'Descripción (ej: Guante nitrilo)';
-  document.getElementById('lb-det').placeholder = e.libre ? 'Medida / detalle (ej: 2 mm, inox 304)' : 'Talla / detalle';
+  document.getElementById('lb-det').placeholder = e.libre ? 'Medida / detalle (ej: 2 mm, inox 304)' : T.det;
   document.getElementById('lb-nom').value = (lista.length || e.libre) ? '' : e.nom;
   document.getElementById('lb-det').value=''; document.getElementById('lb-cant').value='';
   document.getElementById('epp-ctx').classList.add('open');
@@ -651,7 +694,7 @@ function renderItems(){
     <td style="color:#888;font-size:12.5px;white-space:nowrap">${esc(i.codigo||'—')}</td>
     <td><strong>${esc(i.nombre)}</strong>${i.modelo?`<div style="font-size:12px;color:#888">${esc(i.modelo)}</div>`:''}
         ${i.libre?'<div style="font-size:11px;color:#9c6a10">fuera de catálogo</div>':''}</td>
-    <td><input value="${esc(i.detalle)}" placeholder="Talla, color…" oninput="setItem(${i.key},'detalle',this.value)"></td>
+    <td><input value="${esc(i.detalle)}" placeholder="${T.detPh}" oninput="setItem(${i.key},'detalle',this.value)"></td>
     <td style="width:110px"><input type="number" min="1" value="${i.cantidad}" style="text-align:center" oninput="setItem(${i.key},'cantidad',this.value)">
         <div style="font-size:11px;color:#999;text-align:center;margin-top:2px">${esc(i.unit)}</div></td>
     <td style="text-align:right"><button class="btn btn-danger btn-sm" onclick="quitar(${i.key})">✕</button></td>
@@ -668,14 +711,14 @@ async function generarSolicitud(){
   const err=document.getElementById('s-err'); err.textContent='';
   const area=document.getElementById('s-area').value;
   if(!area){ err.textContent='Indica tu cargo o área.'; document.getElementById('s-area').focus(); return; }
-  if(!items.length){ err.textContent='Agrega al menos un insumo.'; return; }
+  if(!items.length){ err.textContent=T.faltaItem; return; }
   if(items.some(i=>!(i.cantidad>0))){ err.textContent='Revisa las cantidades: todas deben ser mayores a 0.'; return; }
 
   const btn=document.getElementById('s-save'); btn.disabled=true;
   try{
     showSync('Generando…');
     // Se relee el correlativo justo antes de usarlo para no repetir números
-    const n=Number(await fbGet('config/nextSolicitud'))||1;
+    const n=Number(await fbGet('config/'+NEXT_KEY))||1;
     const numero=numSolicitud(n);
     const reg={
       numero, fecha:document.getElementById('s-fecha').value||hoy(),
@@ -693,9 +736,9 @@ async function generarSolicitud(){
       }),
       creado:new Date().toISOString()
     };
-    await fbPut('solicitudes/'+numero, reg);
-    await fbPut('config/nextSolicitud', n+1);
-    CONFIG.nextSolicitud=n+1;
+    await fbPut(SOL_PATH+'/'+numero, reg);
+    await fbPut('config/'+NEXT_KEY, n+1);
+    CONFIG[NEXT_KEY]=n+1;
     if(solsCargadas) SOLS.push(reg);
     hideSync();
     await logoLimpio();
@@ -722,7 +765,7 @@ async function cargarSolicitudes(forzar){
   if(solsCargadas && !forzar){ renderHist(); return; }
   showSync('Cargando…');
   try{
-    const [s,i]=await Promise.all([fbGet('solicitudes'), fbGet('insumos')]);
+    const [s,i]=await Promise.all([fbGet(SOL_PATH), fbGet(CAT_PATH)]);
     SOLS=toArr(s); INS=toArr(i); solsCargadas=true;
   }catch(e){ alert('No se pudieron cargar las solicitudes: '+e.message); }
   hideSync();
@@ -788,7 +831,7 @@ function verDet(num){
   const adm=document.getElementById('d-admin');
   adm.innerHTML = puedeEntregar
     ? `<div class="form-group"><label>Nota de bodega (opcional)</label><input id="d-nota" value="${esc(s.nota||'')}" placeholder="Ej: guantes talla L sin stock, llegan el lunes"></div>
-       <div style="font-size:12px;color:#888;margin-top:6px">Al entregar se descuenta del stock de insumos la cantidad indicada en “Entregar”.</div>`
+       <div style="font-size:12px;color:#888;margin-top:6px">Al entregar se descuenta del stock de ${T.nombreCat} la cantidad indicada en “Entregar”.</div>`
     : '';
   const acc=document.getElementById('d-acc');
   let h=`<button class="btn btn-outline" onclick="pdfDe('${esc(s.numero)}')">📄 PDF</button>`;
@@ -810,7 +853,7 @@ async function cambiarEstado(num,estado){
   const cambio={estado, gestionadoPor:currentUser.name, nota:notaEl?notaEl.value.trim():(s.nota||'')};
   try{
     showSync('Guardando…');
-    await fbPatch('solicitudes/'+num, cambio);
+    await fbPatch(SOL_PATH+'/'+num, cambio);
     Object.assign(s,cambio); hideSync();
     renderHist(); verDet(num);
   }catch(e){ hideSync(); document.getElementById('d-err').textContent='Error: '+e.message; }
@@ -823,34 +866,43 @@ async function entregar(num){
   if(!its.some(i=>i.entregado>0)){ err.textContent='Indica al menos una cantidad a entregar.'; return; }
   // Stock fresco antes de descontar
   let insFresh;
-  try{ insFresh=toArr(await fbGet('insumos')); }catch(e){ err.textContent='No se pudo leer el stock: '+e.message; return; }
+  try{ insFresh=toArr(await fbGet(CAT_PATH)); }catch(e){ err.textContent='No se pudo leer el stock: '+e.message; return; }
   for(const i of its){
     if(i.insId==null || !i.entregado) continue;
     const x=insFresh.find(z=>Number(z.id)===Number(i.insId));
-    if(!x){ err.textContent=`“${i.nombre}” ya no existe en insumos. Pon 0 en esa línea.`; return; }
+    if(!x){ err.textContent=`“${i.nombre}” ya no existe en ${T.nombreCat}. Pon 0 en esa línea.`; return; }
     if((Number(x.qty)||0) < i.entregado){ err.textContent=`Stock insuficiente de “${i.nombre}” (hay ${Number(x.qty)||0}).`; return; }
   }
-  if(!confirm(`¿Entregar la solicitud ${num} y descontar del stock de insumos?`)) return;
+  if(!confirm(`¿Entregar la solicitud ${num} y descontar del stock de ${T.nombreCat}?`)) return;
   const btn=document.getElementById('d-ent'); if(btn) btn.disabled=true;
   try{
     showSync('Descontando stock…');
     for(const i of its){
       if(i.insId==null || !i.entregado) continue;
       const x=insFresh.find(z=>Number(z.id)===Number(i.insId));
-      const nuevo=(Number(x.qty)||0)-i.entregado;
-      await fbPut(`insumos/${x.id}/qty`, nuevo);
+      const antes=Number(x.qty)||0, nuevo=antes-i.entregado;
+      await fbPut(`${CAT_PATH}/${x.id}/qty`, nuevo);
       x.qty=nuevo;
+      registrarMovSol({fecha:new Date().toISOString(), tipo:'out', entidad:T.entidad, itemId:x.id,
+        codigo:x.codigo||'', nombre:x.nombre||'', categoria:x.categoria||'', cantidad:i.entregado, unit:x.unit||'',
+        stockAntes:antes, stockDespues:nuevo, usuario:s.solicitante||'', para:s.destino||s.area||'',
+        nota:'Solicitud '+num, registradoPor:currentUser.name});
     }
     const cambio={estado:'Entregada', entregadoPor:currentUser.name, fechaEntrega:hoy(),
                   nota:(document.getElementById('d-nota')||{}).value||s.nota||'',
                   items:its.map(i=>{ const c={...i}; if(c.insId==null) delete c.insId; return c; })};
-    await fbPatch('solicitudes/'+num, cambio);
+    await fbPatch(SOL_PATH+'/'+num, cambio);
     Object.assign(s,cambio); INS=insFresh; hideSync();
     avisarPadre('stock');
     renderHist(); verDet(num);
   }catch(e){
     hideSync(); err.textContent='Error al entregar: '+e.message; if(btn) btn.disabled=false;
   }
+}
+
+/* Anota la salida en /movimientos (el mismo reporte del inventario). Si falla, la entrega sigue. */
+function registrarMovSol(m){
+  fetch(`${FB_URL}/movimientos.json`,{method:'POST',body:JSON.stringify(m)}).catch(()=>{});
 }
 
 /* ═══════════════ PDF (mismo formato que la guía de despacho) ═══════════════ */
@@ -925,7 +977,7 @@ function dibujarPDF(doc, s, copia){
 
   /* ── Encabezado: emisor a la izquierda, recuadro identificatorio a la derecha ── */
   const bx=132, bw=R-bx, by=14;
-  const lineasBox=[em.rut?'R.U.T.: '+em.rut:null, 'SOLICITUD DE INSUMOS', 'N° '+s.numero].filter(Boolean);
+  const lineasBox=[em.rut?'R.U.T.: '+em.rut:null, T.folio, 'N° '+s.numero].filter(Boolean);
   const bhTxt=8+lineasBox.length*7, banda=8, bh=bhTxt+banda;
   doc.setFillColor(17);
   doc.roundedRect(bx, by+bhTxt-2, bw, banda+2, 2, 2, 'F');
@@ -985,7 +1037,7 @@ function dibujarPDF(doc, s, copia){
   y+=cajaH+5;
 
   /* ── Detalle: “Entregado” queda en blanco para completar a mano en bodega ── */
-  const head=[['Cód.','Descripción','Talla / detalle','Cant. solicitada','Cant. entregada']];
+  const head=[['Cód.','Descripción',T.det,'Cant. solicitada','Cant. entregada']];
   const body=its.map(i=>[
     i.codigo||'—',
     i.nombre+(i.modelo?'\n'+i.modelo:''),
@@ -1034,7 +1086,7 @@ function dibujarPDF(doc, s, copia){
   }
 
   doc.setFontSize(7.5); doc.setTextColor(150); doc.setFont(undefined,'normal');
-  doc.text('Documento interno de solicitud y entrega de insumos.', 105, 290, {align:'center'});
+  doc.text(T.pie, 105, 290, {align:'center'});
 }
 
 document.addEventListener('keydown',e=>{
